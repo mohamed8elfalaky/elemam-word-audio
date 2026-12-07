@@ -1,0 +1,47 @@
+name: Publish word audio packs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v4
+
+      - name: Fetch the source list and the archive
+        run: |
+          set -euo pipefail
+          curl -sSL -o filelist.csv "https://huggingface.co/datasets/quranhive/quran_word_by_word_audio_file_list/resolve/main/qh_wbw_audio_file_list.csv"
+          curl -sSL -o archive.zip "https://huggingface.co/datasets/quranhive/quran_word_by_word_audio/resolve/main/qh-quran-word-audio-files.zip"
+          echo "filelist bytes: $(stat -c%s filelist.csv)"
+          echo "archive bytes:  $(stat -c%s archive.zip)"
+          echo "507af2b6555a4d04048eaf5ca3bf41d9a273810d324a9671b4376bf229e808b3  archive.zip" | sha256sum -c -
+
+      - name: Build and verify the three packs
+        run: python3 build_word_audio_packs.py
+
+      - name: Assemble the site
+        run: python3 build_site.py
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
